@@ -1,6 +1,23 @@
 # Translate API Workload (`apps/translate-api/`)
 
-A multi-service **Translation Portal** workload consisting of two container services (`frontend/` and `api/`) discovered and built automatically by `scripts/build_and_push.py`:
+A multi-service **Translation Portal** workload consisting of two container services (`frontend/` and `api/`) discovered and built automatically by `scripts/build_and_push.py`.
+
+## Architecture
+
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    Pod: translate-api (UID 1000)                        │
+│                                                                         │
+│  ┌───────────────────────────────────┐    ┌──────────────────────────┐  │
+│  │ Container 1: frontend (:8080)     │    │ Container 2: api (:5000) │  │
+│  │ • Static React 19 SPA (/app/static│───►│ • Flask + Gunicorn API   │  │
+│  │ • Nginx Proxy (/translate, /api)  │    │ • Cloud / Air-Gap Engine │  │
+│  └───────────────────────────────────┘    └──────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Kubernetes Kind**: `Deployment` (2 replicas, 2 containers per pod: `frontend` and `api`) + `ClusterIP` `Service` (`80 -> 8080`).
+- **Configuration & Secrets**: Kustomize `configMapGenerator` (`app.properties`) and `secretGenerator` (`app-secrets.properties`) with `replacements` injecting `data.IMAGE_FRONTEND` into `containers[0].image` and `data.IMAGE_API` into `containers[1].image`.
 
 ## Structure
 

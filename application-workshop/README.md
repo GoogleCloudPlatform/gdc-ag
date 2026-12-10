@@ -10,8 +10,8 @@ Once your GitOps platform is bootstrapped and you have provisioned a project rep
 - **Automatic Multi-Image `Dockerfile` Discovery (`apps/<app-name>/`)**: How `scripts/build_and_push.py` recursively searches `apps/<app-name>/` for `Dockerfile`s—building and pushing multiple service images (`frontend:<tag>` + `api:<tag>`) for multi-container apps like `translate-api`, or a single image (`upload-api:<tag>`) for single-container apps like `upload-api`—with no per-app build scripts to maintain.
 - **Pure Manifest GitOps Repositories (`manifests/` Only)**: How container images are built and pushed to Harbor / Artifact Registry in Step 1, while high-side GitLab holds **only** the declarative Kustomize manifests (`manifests/`), making repeated runs with no manifest changes a clean no-op.
 - **Stateless vs. Stateful Infrastructure via GitOps**:
-  - **App 1 — `translate-api` (Multi-Image Stateless Deployment)**: `frontend/Dockerfile` (React 19 + MUI v7 TypeScript SPA + non-root Nginx) and `api/Dockerfile` (Python Flask API) deployed as a two-container Kubernetes `Deployment` and `Service`.
-  - **App 2 — `upload-api` (Single-Image Stateful Storage Vault)**: `app/Dockerfile` (Python Flask + Boto3 archive ingestion service) deployed as a Kubernetes `StatefulSet` with a dynamically provisioned `10Gi` `PersistentVolumeClaim` (`volumeClaimTemplates`, `standard-rwo`), RBAC `RoleBinding`, and optional GDC Object Storage (S3) replication.
+  - **App 1 — [`translate-api`](apps/translate-api/README.md)**: Multi-image stateless Translation Portal (`Deployment`).
+  - **App 2 — [`upload-api`](apps/upload-api/README.md)**: Single-image stateful Archive Storage Vault (`StatefulSet` + `10Gi` PVC).
 - **Two-Step Delivery Lifecycle per Application**:
   1. **Step 1 (`scripts/build_and_push.py`)**: Search `apps/<app-name>/` for all `Dockerfile`s, build and push each container image to Harbor (`GDC`) or Artifact Registry (`GCP`), and configure the namespace pull secret.
   2. **Step 2 (`scripts/push_manifests.py`)**: Clone your existing `<group>/<project>.git` repository in a temporary workspace, overwrite `manifests/` with `<app-name>`'s declarative Kustomize overlays (preserving `manifests/project.yaml`), and push a Merge Request only when manifest changes are detected.
@@ -104,7 +104,7 @@ Then prompt the agent:
 ## 📚 Documentation
 
 - **[Multi-Application Delivery Workflow](docs/workflow.md)**: Complete walkthrough of shipping `translate-api` and `upload-api` into a `gitops-workshop` project repository.
-- **[Application & Manifest Architecture](docs/app-architecture.md)**: Deep dive into `apps/translate-api/` (`Deployment`) and `apps/upload-api/` (`StatefulSet` + `10Gi` PVC + S3 Object Storage).
+- **[Application & Manifest Architecture](docs/app-architecture.md)**: Overview of the multi-workload layout, automatic image discovery, and index to each application's architecture README.
 - **[CLI UX & Formatting Guidelines](docs/cli-ux-guidelines.md)**: Output styling, badges, parameter tables, and confirmation prompt standards.
 - **[FAQ & Troubleshooting](docs/FAQ.md)**: Direct Git remote workflow (`git push gitlab ...`), Harbor registry auth, and PVC troubleshooting.
 - **[Repository Guidelines](AGENTS.md)**: Architectural rules and idempotency standards.

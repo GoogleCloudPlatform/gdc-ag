@@ -2,13 +2,24 @@
 
 A stateful **Archive Ingestion & Storage Vault** workload deployed as a Kubernetes **`StatefulSet`** with a **`10Gi` PersistentVolumeClaim (`volumeClaimTemplates`)**, RBAC `RoleBinding`, and optional **GDC Object Storage (S3)** bucket replication.
 
-## Infrastructure Highlights
+## Architecture
 
-Unlike stateless web deployments, `upload-api` demonstrates how to ship workloads with persistent infrastructure requirements via GitOps:
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                     StatefulSet Pod: upload-api-0 (UID 1000)            │
+│                                                                         │
+│  Client HTTP :8080 ──► Gunicorn + Flask Archive Service (main.py)       │
+│                         ├─► /uploads   10Gi PVC (standard-rwo)          │
+│                         └─► Boto3 S3   Optional GDC Object Storage Sync │
+└─────────────────────────────────────────────────────────────────────────┘
+```
 
-- **StatefulSet & Dynamic PVC Provisioning**: Requests a dedicated `10Gi` `ReadWriteOnce` persistent volume (`storageClassName: standard-rwo`) mounted at `/uploads` via `volumeClaimTemplates`.
-- **Dual-Tier Storage (Block PVC + S3 Object Storage)**: Persists uploaded `.zip`, `.tar`, `.gz`, and `.tgz` archives directly to the attached block volume with MD5/SHA-256 checksum verification, and replicates objects to S3-compatible GDC Object Storage when bucket credentials are configured.
-- **RBAC Policy**: Includes a declarative `RoleBinding` (`readwrite-all-buckets`) parameterized via Kustomize `replacements`.
+- **Kubernetes Kind**: `StatefulSet` (`serviceName: upload-api`, 1 replica) + `ClusterIP` `Service` (`80 -> 8080`) + `RoleBinding` (`readwrite-all-buckets`).
+- **Dynamic Block Storage (`volumeClaimTemplates`)**:
+  - Automatically provisions `PersistentVolumeClaim` `data-upload-api-0` (`10Gi`, `ReadWriteOnce`, `storageClassName: standard-rwo`) mounted at `/uploads`.
+  - Persists uploaded `.zip`, `.tar`, `.gz`, and `.tgz` archives via `POST /upload` (or generated via the Web UI at `GET /`) across pod restarts with MD5 and SHA-256 verification.
+- **Object Storage Replication**: Optionally replicates uploaded objects to S3-compatible GDC Object Storage via Boto3 when bucket credentials are configured.
+- **Kustomize `replacements`**: Substitutes `IMAGE`, `BUCKET_NAME`, and `STORAGE_ENDPOINT` from `upload-api-config` into `StatefulSet/upload-api` and `PLATFORM_ADMIN` into `RoleBinding/readwrite-all-buckets`.
 
 ## Build & Deploy
 

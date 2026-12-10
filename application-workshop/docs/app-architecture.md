@@ -1,6 +1,6 @@
-# Application & Manifest Architecture (`translate-api` & `upload-api`)
+# Application & Manifest Architecture
 
-This document details the architecture of the two reference workloads included under [`apps/`](../apps/) and how their manifests integrate into a single GitLab project repository managed by ArgoCD.
+This document provides an overview of how workloads are structured under [`apps/`](../apps/) and integrated into dedicated GitLab project repositories managed by ArgoCD. Individual workload architectures live in their respective application READMEs linked below.
 
 ---
 
@@ -39,40 +39,9 @@ When `scripts/push_manifests.py` ships a workload into its dedicated GitLab proj
 
 ---
 
-## 2. Workload 1: `translate-api` (Multi-Container Stateless Deployment)
+## 2. Reference Workloads
 
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    Pod: translate-api (UID 1000)                        │
-│                                                                         │
-│  ┌───────────────────────────────────┐    ┌──────────────────────────┐  │
-│  │ Container 1: frontend (:8080)     │    │ Container 2: api (:5000) │  │
-│  │ • Static React 19 SPA (/app/static│───►│ • Flask + Gunicorn API   │  │
-│  │ • Nginx Proxy (/translate, /api)  │    │ • Cloud / Air-Gap Engine │  │
-│  └───────────────────────────────────┘    └──────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-- **Kubernetes Kind**: `Deployment` (2 replicas, 2 containers per pod: `frontend` and `api`) + `ClusterIP` `Service` (`80 -> 8080`).
-- **Configuration & Secrets**: Kustomize `configMapGenerator` (`app.properties`) and `secretGenerator` (`app-secrets.properties`) with `replacements` injecting `data.IMAGE_FRONTEND` into `containers[0].image` and `data.IMAGE_API` into `containers[1].image`.
-
----
-
-## 3. Workload 2: `upload-api` (StatefulSet + PersistentVolumeClaim + Object Storage)
-
-```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                     StatefulSet Pod: upload-api-0 (UID 1000)            │
-│                                                                         │
-│  Client HTTP :8080 ──► Gunicorn + Flask Archive Service (main.py)       │
-│                         ├─► /uploads   10Gi PVC (standard-rwo)          │
-│                         └─► Boto3 S3   Optional GDC Object Storage Sync │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-- **Kubernetes Kind**: `StatefulSet` (`serviceName: upload-api`, 1 replica) + `ClusterIP` `Service` (`80 -> 8080`) + `RoleBinding` (`readwrite-all-buckets`).
-- **Dynamic Block Storage (`volumeClaimTemplates`)**:
-  - Automatically provisions `PersistentVolumeClaim` `data-upload-api-0` (`10Gi`, `ReadWriteOnce`, `storageClassName: standard-rwo`) mounted at `/uploads`.
-  - Files uploaded via `POST /upload` or generated via the Web UI (`GET /`) persist across pod restarts with MD5 and SHA-256 verification.
-- **Kustomize `replacements`**:
-  - Substitutes `IMAGE`, `BUCKET_NAME`, and `STORAGE_ENDPOINT` from `upload-api-config` into `StatefulSet/upload-api` and `PLATFORM_ADMIN` into `RoleBinding/readwrite-all-buckets`.
+| Workload | Pattern | Images | Architecture & Usage |
+| :--- | :--- | :--- | :--- |
+| **`translate-api`** | Multi-container stateless `Deployment` + `ClusterIP` `Service` | `frontend:<tag>`, `api:<tag>` | [`apps/translate-api/README.md`](../apps/translate-api/README.md) |
+| **`upload-api`** | Single-container stateful `StatefulSet` + `10Gi` PVC + optional S3 replication | `upload-api:<tag>` | [`apps/upload-api/README.md`](../apps/upload-api/README.md) |
